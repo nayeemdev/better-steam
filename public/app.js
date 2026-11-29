@@ -32,9 +32,9 @@ const SORTS = [
 ];
 
 const TABS = [
-  { id: "all", label: "All games", test: () => true },
-  { id: "paid", label: "Paid", test: g => !g.free },
-  { id: "free", label: "Free to play", test: g => g.free },
+  { id: "all", label: "All games", short: "All", test: () => true },
+  { id: "paid", label: "Paid", short: "Paid", test: g => !g.free },
+  { id: "free", label: "Free to play", short: "Free", test: g => g.free },
 ];
 
 // Broad genres group Steam's many user tags so the picker stays short.
@@ -281,7 +281,7 @@ function renderTabs(active) {
   $("tabs").hidden = state.watchOnly;
   $("tabs").innerHTML = TABS.map(t => {
     const count = state.games.filter(g => passes(g, active, t.id)).length;
-    return `<button class="tab" data-tab="${t.id}" aria-pressed="${state.tab === t.id}">${t.label} <span class="num">${count}</span></button>`;
+    return `<button class="tab" data-tab="${t.id}" aria-pressed="${state.tab === t.id}" aria-label="${t.label}, ${count}"><span class="tab-long">${t.label}</span><span class="tab-short">${t.short}</span> <span class="num">${count}</span></button>`;
   }).join("");
 }
 

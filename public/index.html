@@ -89,10 +89,12 @@
         <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
         <div class="toolbar">
           <div class="summary" id="summary" aria-live="polite"></div>
-          <button class="genre-btn" id="genreBtn" aria-haspopup="dialog"></button>
-          <button class="switch" id="deckOnly" aria-pressed="false"><span class="knob"></span>Steam Deck Verified</button>
-          <button class="switch" id="wishOnly" aria-pressed="false" hidden><span class="knob"></span>My wishlist</button>
-          <button class="switch" id="hideOwned" aria-pressed="true" hidden><span class="knob"></span>Hide owned</button>
+          <div class="filters">
+            <button class="genre-btn" id="genreBtn" aria-haspopup="dialog"></button>
+            <button class="switch" id="deckOnly" aria-pressed="false"><span class="knob"></span>Steam Deck Verified</button>
+            <button class="switch" id="wishOnly" aria-pressed="false" hidden><span class="knob"></span>My wishlist</button>
+            <button class="switch" id="hideOwned" aria-pressed="true" hidden><span class="knob"></span>Hide owned</button>
+          </div>
         </div>
         <div class="toolbar"><div class="sort" id="sort" role="group" aria-label="Sort by"></div></div>
         <div class="grid" id="grid"></div>
