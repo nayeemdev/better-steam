@@ -1069,6 +1069,11 @@ function hideSplash() {
   setTimeout(() => splash.remove(), SPLASH_FADE_MS);
 }
 
+// A click on the dimmed area around a dialog lands on the dialog element itself, as its content fills it.
+document.querySelectorAll("dialog").forEach(dialog => dialog.addEventListener("click", e => {
+  if (e.target === dialog) dialog.close();
+}));
+
 $("splashRetry").addEventListener("click", () => location.reload());
 
 let installPrompt = null;

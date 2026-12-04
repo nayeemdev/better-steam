@@ -288,6 +288,30 @@ export interface ImagePaths {
   header: string;
 }
 
+interface StoreItemPlatforms {
+  windows?: boolean;
+  mac?: boolean;
+  steamos_linux?: boolean;
+}
+
+// Games Steam returns without platforms are counted as Windows, so they are not asked about again on every run.
+export async function fetchPlatforms(ids: number[]): Promise<{ id: number; platforms: number }[]> {
+  const input = {
+    ids: ids.map(appid => ({ appid })),
+    context: { language: "english", country_code: "US" },
+    data_request: { include_platforms: true },
+  };
+  const data = await getJson<{ response?: { store_items?: { appid?: number; id?: number; platforms?: StoreItemPlatforms }[] } }>(
+    `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+  );
+  const found = new Map((data.response?.store_items ?? []).map(item => [item.appid ?? item.id, item.platforms]));
+  return ids.map(id => {
+    const p = found.get(id);
+    if (!p) return { id, platforms: PLATFORM_WINDOWS };
+    return { id, platforms: (p.windows ? PLATFORM_WINDOWS : 0) | (p.mac ? PLATFORM_MAC : 0) | (p.steamos_linux ? PLATFORM_LINUX : 0) };
+  });
+}
+
 export async function fetchImagePaths(ids: number[]): Promise<ImagePaths[]> {
   const input = {
     ids: ids.map(appid => ({ appid })),

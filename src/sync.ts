@@ -1,11 +1,11 @@
 import { CURRENCIES, REGIONS, type Region } from "./regions.ts";
-import { fetchAppDetails, fetchDeckCategory, fetchFeaturedSales, fetchImagePaths, fetchPrices, fetchSaleEvent, fetchSteamSpyDetails, fetchTopGames, fetchTopSellers, fetchUsdRates, TOP_SELLERS_PAGE_SIZE, type RegionalPrice, type SaleEvent } from "./steam.ts";
+import { fetchAppDetails, fetchDeckCategory, fetchFeaturedSales, fetchImagePaths, fetchPlatforms, fetchPrices, fetchSaleEvent, fetchSteamSpyDetails, fetchTopGames, fetchTopSellers, fetchUsdRates, TOP_SELLERS_PAGE_SIZE, type RegionalPrice, type SaleEvent } from "./steam.ts";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const PRICE_BATCH = 150;
 // Keeps each run under the free plan's 50 outbound requests: 1 rates call, 1 catalogue page, 15 price chunks, 1 image lookup,
-// 4 for sale events and 3 per game.
+// 3 for sale events, 2 platform lookups and 3 per game.
 const TOP_SELLER_PAGES = 5;
 const CATALOGUE_PAGES = 5;
 const CATALOGUE_PAGE_SIZE = 1000;
@@ -16,14 +16,16 @@ const DETAILS_MAX_AGE_MS = 7 * DAY_MS;
 const DETAILS_RETRY_MS = DAY_MS;
 const DETAILS_RETRY_SLOTS = 3;
 const STEAMSPY_GAP_MS = 1100;
-const SALE_PAGES_PER_RUN = 3;
+const SALE_PAGES_PER_RUN = 2;
+const PLATFORM_LOOKUPS_PER_RUN = 2;
+const PLATFORM_BATCH = 100;
 export const EVENTS_KEY = "sale_events";
 const EVENT_GAME_RANK = 10_000;
 
 type Task = (db: D1Database, now: Date) => Promise<void>;
 
 export async function runSync(env: Env, now = new Date()): Promise<void> {
-  const tasks: Task[] = [syncRates, syncCatalogue, syncPrices, syncImagePaths, syncEvents, syncDetails];
+  const tasks: Task[] = [syncRates, syncCatalogue, syncPrices, syncImagePaths, syncPlatforms, syncEvents, syncDetails];
   const failed: string[] = [];
   for (const task of tasks) {
     try {
@@ -272,6 +274,21 @@ async function syncDetails(db: D1Database, now: Date): Promise<void> {
     }
   }
   if (updates.length) await db.batch(updates);
+}
+
+// Fills in platforms for games detailed before they were stored, a hundred games per request.
+async function syncPlatforms(db: D1Database): Promise<void> {
+  const { results } = await db.prepare("SELECT id FROM games WHERE listed = 1 AND platforms IS NULL ORDER BY rank LIMIT ?")
+    .bind(PLATFORM_LOOKUPS_PER_RUN * PLATFORM_BATCH).all<{ id: number }>();
+  const found = [];
+  for (let i = 0; i < results.length; i += PLATFORM_BATCH) {
+    found.push(...await fetchPlatforms(results.slice(i, i + PLATFORM_BATCH).map(r => r.id)));
+  }
+  if (!found.length) return;
+  await db.prepare(
+    `UPDATE games SET platforms = json_extract(j.value, '$.platforms')
+     FROM json_each(?) AS j WHERE games.id = json_extract(j.value, '$.id')`,
+  ).bind(JSON.stringify(found)).run();
 }
 
 async function syncImagePaths(db: D1Database): Promise<void> {
