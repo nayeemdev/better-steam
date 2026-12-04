@@ -155,6 +155,51 @@ export async function fetchUsdRates(): Promise<Record<string, number>> {
   return data.rates;
 }
 
+export interface SaleEvent {
+  slug: string;
+  name: string;
+  start: string;
+  end: string;
+  ids: number[];
+}
+
+export async function fetchFeaturedSales(): Promise<string[]> {
+  const data = await getJson<Record<string, { items?: { url?: string }[] }>>("https://store.steampowered.com/api/featuredcategories?cc=us");
+  const slugs = Object.values(data).flatMap(c => c.items ?? []).flatMap(item => item.url?.match(/\/sale\/([\w-]+)/)?.[1] ?? []);
+  return [...new Set(slugs)];
+}
+
+export async function fetchSaleEvent(slug: string): Promise<SaleEvent | null> {
+  const res = await fetch(`https://store.steampowered.com/sale/${slug}?cc=us&l=english`, { headers: { "User-Agent": HEADERS["User-Agent"] } });
+  if (!res.ok) throw new Error(`${res.status} from store.steampowered.com`);
+  return parseSaleEvent(await res.text(), slug);
+}
+
+interface PartnerEvent {
+  event_name: string;
+  rtime32_start_time: number;
+  rtime32_end_time: number;
+  jsondata: string;
+}
+
+// Sale pages embed the event, including every game shown on the page, as JSON in an HTML attribute.
+export function parseSaleEvent(html: string, slug: string): SaleEvent | null {
+  const raw = html.match(/data-partnereventstore="([^"]*)"/)?.[1];
+  if (!raw) return null;
+  const event = (JSON.parse(decodeEntities(raw)) as PartnerEvent[])[0];
+  if (!event?.rtime32_end_time) return null;
+  const sections = (JSON.parse(event.jsondata) as { sale_sections?: { capsules?: { type: string; id: number }[] }[] }).sale_sections ?? [];
+  const ids = new Set(sections.flatMap(s => s.capsules ?? []).filter(c => c.type === "game").map(c => c.id));
+  if (!ids.size) return null;
+  return {
+    slug,
+    name: event.event_name,
+    start: new Date(event.rtime32_start_time * 1000).toISOString(),
+    end: new Date(event.rtime32_end_time * 1000).toISOString(),
+    ids: [...ids],
+  };
+}
+
 function decodeEntities(text: string): string {
   return text
     .replace(/&quot;/g, '"')

@@ -81,6 +81,8 @@ const state = {
   tab: TABS.some(t => t.id === params.get("tab")) ? params.get("tab") : "all",
   genres: new Set((params.get("genre") ?? "").split(",").filter(id => GENRES.some(x => x.id === id))),
   wishOnly: params.get("wish") === "1",
+  event: params.get("event"),
+  events: [],
   hideOwned: store.get("bs-hide-owned", true),
   profile: null,
   watchOnly: false,
@@ -146,12 +148,36 @@ function passes(g, moods, tab = state.tab, genres = state.genres) {
   if (state.watchOnly) return state.watching.has(g.id);
   if (state.hidden.has(g.id)) return false;
   if (!TABS.find(t => t.id === tab).test(g)) return false;
+  if (state.event && !eventIds.has(g.id)) return false;
   if (genres.size && !GENRES.some(x => genres.has(x.id) && inGenre(g, x))) return false;
   if (state.deckOnly && g.deck !== DECK_VERIFIED) return false;
   if (state.wishOnly && state.profile && !state.profile.wishlist.has(g.id)) return false;
   if (state.hideOwned && isOwned(g)) return false;
   if (state.query.trim() && !searchScore(g)) return false;
   return moods.every(m => m.test(g));
+}
+
+let eventIds = new Set();
+const activeEvent = () => state.events.find(e => e.slug === state.event);
+const eventsFor = g => state.events.filter(e => e.ids.includes(g.id));
+const endDate = iso => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+function setEvent(slug) {
+  state.event = slug;
+  eventIds = new Set(activeEvent()?.ids ?? []);
+}
+
+function renderEvents() {
+  const el = $("events");
+  const tracked = new Set(state.games.map(g => g.id));
+  const shown = state.events.map(e => ({ ...e, count: e.ids.filter(id => tracked.has(id)).length })).filter(e => e.count);
+  el.hidden = !shown.length || state.watchOnly;
+  if (el.hidden) return;
+  el.innerHTML = `<div class="events-head">${icon("calendar")}<h2>Steam events on now</h2></div>
+    <div class="events-row">${shown.map(e => `<button class="event" data-event="${esc(e.slug)}" aria-pressed="${state.event === e.slug}">
+      <b>${esc(e.name)}</b>
+      <span>Ends ${endDate(e.end)} · <span class="num">${e.count}</span> ${e.count === 1 ? "game" : "games"}</span>
+    </button>`).join("")}</div>`;
 }
 
 const isOwned = g => Boolean(state.profile?.owned?.has(g.id));
@@ -206,6 +232,7 @@ function writeUrl() {
   if (state.tab !== "all") next.set("tab", state.tab);
   if (state.genres.size) next.set("genre", [...state.genres].join(","));
   if (state.wishOnly) next.set("wish", "1");
+  if (state.event) next.set("event", state.event);
   if (state.selected) next.set("game", state.selected);
   const query = next.toString();
   history.replaceState(null, "", query ? `?${query}` : location.pathname);
@@ -361,7 +388,7 @@ let gridCount = 0;
 // changes. Loading more games appends the new cards, and selecting a game only moves the highlight.
 function renderGrid(list) {
   const grid = $("grid");
-  const key = [state.region, state.currency, state.tab, [...state.genres].join(","), [...state.moods].join(","), state.query, state.sort, state.deckOnly,
+  const key = [state.region, state.currency, state.tab, state.event, [...state.genres].join(","), [...state.moods].join(","), state.query, state.sort, state.deckOnly,
     state.wishOnly, state.hideOwned, state.watchOnly, state.hidden.size, state.games.length,
     state.profile?.steamId ?? "", state.profile?.wishlist.size ?? 0].join("|");
   const shown = Math.min(state.shown, list.length);
@@ -398,13 +425,16 @@ function render() {
   renderFeatured();
   renderAlerts();
   renderSaleBanner();
+  renderEvents();
 
   const genreText = [...state.genres].map(id => genreLabel(id).toLowerCase()).join(" or ");
   const filters = [...(genreText ? [genreText] : []), ...active.map(m => moodLabel(m).toLowerCase())];
+  const event = activeEvent();
   let summary = state.watchOnly
     ? `<b class="num">${list.length}</b>on your watchlist`
-    : `<b class="num">${list.length}</b>${list.length === 1 ? "game" : "games"}${filters.length ? " for " + esc(filters.join(" + ")) : ""}`;
-  if (!state.watchOnly && (active.length || state.query || state.deckOnly || state.wishOnly || state.genres.size)) summary += ` · <button class="linkish" id="clearFilters">Clear filters</button>`;
+    : `<b class="num">${list.length}</b>${list.length === 1 ? "game" : "games"}${event ? ` in ${esc(event.name)}` : ""}${filters.length ? " for " + esc(filters.join(" + ")) : ""}`;
+  if (event && !state.watchOnly) summary += ` · <a class="linkish" href="https://store.steampowered.com/sale/${esc(event.slug)}" target="_blank" rel="noopener">See it on Steam</a>`;
+  if (!state.watchOnly && (active.length || state.query || state.deckOnly || state.wishOnly || state.genres.size || state.event)) summary += ` · <button class="linkish" id="clearFilters">Clear filters</button>`;
   if (!state.watchOnly && state.hidden.size) summary += ` · ${state.hidden.size} hidden <button class="linkish" id="unhide">Restore</button>`;
   $("summary").innerHTML = summary;
 
@@ -541,6 +571,7 @@ function renderPreview() {
       <div>
         <h2>${esc(g.name)}</h2>
         <div class="byline">${esc([g.developer, g.released, isOwned(g) && "In your library", isWished(g) && "On your wishlist"].filter(Boolean).join(" · "))}</div>
+        ${eventsFor(g).map(e => `<button class="in-event" data-event="${esc(e.slug)}">${icon("calendar")}Part of ${esc(e.name)}, ends ${endDate(e.end)}</button>`).join("")}
       </div>
       <div class="verdict v-${g.verdict}">
         <div class="word">${icon(v.icon)}${esc(v.word)}</div>
@@ -772,13 +803,16 @@ function similarHtml(g) {
 async function fetchGames(region) {
   const res = await fetch(`/api/games?region=${region}`);
   if (!res.ok) throw new Error(String(res.status));
-  return (await res.json()).games;
+  return res.json();
 }
 
 async function loadGames(request) {
   gridKey = "";
   $("grid").innerHTML = placeholderCards();
-  state.games = await (request ?? fetchGames(state.region));
+  const data = await (request ?? fetchGames(state.region));
+  state.games = data.games;
+  state.events = data.events ?? [];
+  setEvent(state.events.some(e => e.slug === state.event) ? state.event : null);
   gamesVersion++;
   fillWatchBaselines();
   weighTags();
@@ -840,13 +874,14 @@ async function changeRegion(region) {
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#deckOnly,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide");
+  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#deckOnly,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide,[data-event]");
   if (!t) return;
   const d = t.dataset;
   if (d.tab) { state.tab = d.tab; state.watchOnly = false; resetPaging(); render(); }
   else if (d.mood) { state.moods.has(d.mood) ? state.moods.delete(d.mood) : state.moods.add(d.mood); state.watchOnly = false; resetPaging(); render(); }
   else if (d.sort) { state.sort = d.sort; resetPaging(); render(); }
   else if (d.open) select(Number(d.open));
+  else if (d.event) { setEvent(state.event === d.event ? null : d.event); state.watchOnly = false; resetPaging(); render(); }
   else if (d.drop) { state.moods.delete(d.drop); render(); }
   else if (d.hide) {
     const id = Number(d.hide);
@@ -858,7 +893,7 @@ document.addEventListener("click", e => {
     toast(`Hidden ${byId(id).name}`, () => { state.hidden.delete(id); saveHidden(); render(); });
   }
   else if (t.id === "unhide") { state.hidden.clear(); saveHidden(); render(); }
-  else if (t.id === "clearFilters") { state.moods.clear(); state.query = ""; $("q").value = ""; scheduleSteamSearch(); state.deckOnly = false; state.wishOnly = false; state.genres.clear(); resetPaging(); render(); }
+  else if (t.id === "clearFilters") { state.moods.clear(); state.query = ""; $("q").value = ""; scheduleSteamSearch(); state.deckOnly = false; state.wishOnly = false; state.genres.clear(); setEvent(null); resetPaging(); render(); }
   else if (t.id === "closeBtn" || t.id === "scrim") closePreview();
   else if (t.id === "watchBtn") { state.watchOnly = !state.watchOnly; resetPaging(); render(); }
   else if (t.id === "deckOnly") { state.deckOnly = !state.deckOnly; resetPaging(); render(); }

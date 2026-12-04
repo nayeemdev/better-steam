@@ -1,25 +1,28 @@
 import { CURRENCIES, REGIONS, type Region } from "./regions.ts";
-import { fetchAppDetails, fetchDeckCategory, fetchImagePaths, fetchPrices, fetchSteamSpyDetails, fetchTopGames, fetchTopSellers, fetchUsdRates, TOP_SELLERS_PAGE_SIZE, type RegionalPrice } from "./steam.ts";
+import { fetchAppDetails, fetchDeckCategory, fetchFeaturedSales, fetchImagePaths, fetchPrices, fetchSaleEvent, fetchSteamSpyDetails, fetchTopGames, fetchTopSellers, fetchUsdRates, TOP_SELLERS_PAGE_SIZE, type RegionalPrice, type SaleEvent } from "./steam.ts";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const PRICE_BATCH = 150;
-// Keeps each run under the free plan's 50 outbound requests: 1 rates call, 1 catalogue page, 15 price chunks, 1 image lookup, 3 per game.
+// Keeps each run under the free plan's 50 outbound requests: 1 rates call, 1 catalogue page, 15 price chunks, 1 image lookup,
+// 4 for sale events and 3 per game.
 const TOP_SELLER_PAGES = 5;
 const CATALOGUE_PAGES = 5;
 const CATALOGUE_PAGE_SIZE = 1000;
 const PRICE_REQUESTS_PER_RUN = 15;
-const DETAILS_PER_RUN = 10;
+const DETAILS_PER_RUN = 9;
 const IMAGE_LOOKUPS_PER_RUN = 100;
 const DETAILS_MAX_AGE_MS = 7 * DAY_MS;
 const DETAILS_RETRY_MS = DAY_MS;
 const DETAILS_RETRY_SLOTS = 3;
 const STEAMSPY_GAP_MS = 1100;
+const SALE_PAGES_PER_RUN = 3;
+export const EVENTS_KEY = "sale_events";
 
 type Task = (db: D1Database, now: Date) => Promise<void>;
 
 export async function runSync(env: Env, now = new Date()): Promise<void> {
-  const tasks: Task[] = [syncRates, syncCatalogue, syncPrices, syncImagePaths, syncDetails];
+  const tasks: Task[] = [syncRates, syncCatalogue, syncPrices, syncImagePaths, syncEvents, syncDetails];
   const failed: string[] = [];
   for (const task of tasks) {
     try {
@@ -58,6 +61,21 @@ async function syncRates(db: D1Database, now: Date): Promise<void> {
      ON CONFLICT(currency) DO UPDATE SET per_usd = excluded.per_usd, updated_at = excluded.updated_at`,
   ).bind(now.toISOString(), JSON.stringify(wanted)).run();
   await setState(db, "rates_at", now.toISOString());
+}
+
+// Events stay listed until they end, even after Steam stops featuring them, and each sale page is read once.
+async function syncEvents(db: D1Database, now: Date): Promise<void> {
+  if (!isDue(await getState(db, "events_at"), now, HOUR_MS)) return;
+  const stored = JSON.parse(await getState(db, EVENTS_KEY) ?? "[]") as SaleEvent[];
+  const events = stored.filter(e => Date.parse(e.end) > now.getTime());
+  const known = new Set(stored.map(e => e.slug));
+  const fresh = (await fetchFeaturedSales()).filter(slug => !known.has(slug.toLowerCase())).slice(0, SALE_PAGES_PER_RUN);
+  for (const slug of fresh) {
+    const event = await fetchSaleEvent(slug).catch(err => console.error(`sale ${slug} failed`, err));
+    if (event && Date.parse(event.end) > now.getTime()) events.push({ ...event, slug: slug.toLowerCase() });
+  }
+  if (fresh.length || events.length !== stored.length) await setState(db, EVENTS_KEY, JSON.stringify(events));
+  await setState(db, "events_at", now.toISOString());
 }
 
 // The catalogue combines Steam's current top sellers, which catch new releases quickly,

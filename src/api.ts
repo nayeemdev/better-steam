@@ -1,6 +1,7 @@
 import { discountPercent, ratingScore, valueScore, verdictFor, type TrackedPrice } from "./pricing.ts";
 import { CURRENCIES, DEFAULT_REGION, REGIONS, currencyForCountry, findRegion } from "./regions.ts";
-import { fetchOwned, fetchWishlist, resolveProfile, searchStore } from "./steam.ts";
+import { fetchOwned, fetchWishlist, resolveProfile, searchStore, type SaleEvent } from "./steam.ts";
+import { EVENTS_KEY } from "./sync.ts";
 
 // Prices change at most every few hours, so the edge keeps responses for an hour while browsers recheck after 5.
 // Every edge miss on the game list reads about 9,000 D1 rows, so this matters for the free plan's daily reads.
@@ -102,14 +103,14 @@ interface GameRow {
 
 async function listGames(env: Env, url: URL): Promise<Response> {
   const region = findRegion(url.searchParams.get("region"));
-  const { results } = await env.DB.prepare(
+  const [{ results }, eventsRow] = await env.DB.batch([env.DB.prepare(
     `SELECT g.id, g.name, g.developer, g.released, g.tags, g.coop, g.deck, g.capsule_path, g.header_path,
             g.positive, g.negative, g.median_minutes, g.is_free,
             p.currency, p.regular, p.current, p.lowest, p.tracked_since
      FROM games g LEFT JOIN prices p ON p.game_id = g.id AND p.region = ?
      WHERE g.listed = 1 AND (p.game_id IS NOT NULL OR g.is_free = 1)
      ORDER BY g.rank`,
-  ).bind(region.code).all<GameRow>();
+  ).bind(region.code), env.DB.prepare("SELECT value FROM sync_state WHERE key = ?").bind(EVENTS_KEY)]) as [D1Result<GameRow>, D1Result<{ value: string }>];
 
   const now = new Date();
   const games = results.map(g => {
@@ -141,7 +142,9 @@ async function listGames(env: Env, url: URL): Promise<Response> {
       value: valueScore(rating, verdict, discount),
     };
   });
-  return json({ region: region.code, currency: region.currency, games }, 200, CACHE_SECONDS);
+  const events = (JSON.parse(eventsRow.results[0]?.value ?? "[]") as SaleEvent[])
+    .filter(e => Date.parse(e.start) <= now.getTime() && Date.parse(e.end) > now.getTime());
+  return json({ region: region.code, currency: region.currency, games, events }, 200, CACHE_SECONDS);
 }
 
 async function gameDetail(env: Env, id: number, url: URL): Promise<Response> {

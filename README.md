@@ -25,6 +25,7 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 - **All games, Paid and Free to play tabs**, plus a Steam Deck Verified switch and five sort orders.
 - **Genres**: pick one or more of ten broad genres (Action, RPG, Strategy, Simulation and more, each grouping related Steam tags) with live counts, and see games from any of them.
 - **Search that understands short names**: `gta5`, `cod mw4`, `fh6` and `rdr2` find their games, with Roman numerals read as numbers. Games not tracked yet come from Steam's own search with a store link.
+- **Steam events on now**: publisher sales, franchise sales and festivals that Steam features, each with its end date. Pick one to see the games taking part, combined with any other filter.
 - **Similar games** in each preview, matched on shared tags and weighted toward good reviews and current discounts.
 - **Steam profile** (no sign in): paste a profile link to filter by your public wishlist and hide games you own.
 
@@ -90,7 +91,8 @@ flowchart LR
 
 - **Sync**: a cron trigger runs every 10 minutes and, within the free plan's 50 outbound requests per run, refreshes:
   - prices for the next 2,250 game and region pairs, continuing where the last run stopped (each region about every three hours)
-  - details for 10 games (description, tags, co-op, Steam Deck status) and image paths for 100 games
+  - the sale events Steam features, once an hour, reading each new sale page once
+  - details for 9 games (description, tags, co-op, Steam Deck status) and image paths for 100 games
   - one page of the catalogue (Steam's top 500 sellers, then SteamSpy's top 5,000 most owned games) and exchange rates once a day
 - **Writes stay small**: prices are only written when they change, which keeps D1 well under its 100,000 daily row writes.
 - **Reads stay small**: the order of games to price and each region's last seen prices are kept as single rows, so a sync run reads a handful of rows instead of thousands, and the other queues use partial indexes. Filters and searches in the browser never call the database.
@@ -116,6 +118,7 @@ flowchart LR
 | Catalogue | Steam top sellers and [SteamSpy](https://steamspy.com/api.php) most owned |
 | Review counts, median playtime, tags | [SteamSpy](https://steamspy.com/api.php) |
 | Descriptions, co-op, regional prices | Steam store `appdetails` |
+| Sale events and the games in them | Steam store featured sales and sale pages |
 | Steam Deck compatibility | Steam store Deck report |
 | Cover and header image paths | Steam `IStoreBrowseService/GetItems` |
 | Exchange rates | [ExchangeRate-API open access](https://www.exchangerate-api.com/docs/free) |
@@ -125,7 +128,7 @@ flowchart LR
 
 | Route | Returns |
 | --- | --- |
-| `GET /api/games?region=US` | Every listed game with its price and verdict in that region |
+| `GET /api/games?region=US` | Every listed game with its price and verdict in that region, and the sale events running now |
 | `GET /api/games/:id?region=US` | One game's description, tags, price history and price in every region |
 | `GET /api/meta` | Store regions, currencies with rates, and a default second currency from the visitor's country |
 | `GET /api/search?q=<text>&region=US` | Steam store search, for games the catalogue does not track yet |
