@@ -27,7 +27,7 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 - **Search that understands short names**: `gta5`, `cod mw4`, `fh6` and `rdr2` find their games, with Roman numerals read as numbers. Games not tracked yet come from Steam's own search with a store link.
 - **Steam events on now**: publisher sales, franchise sales and festivals that Steam features, each with its end date. Pick one to see the games taking part, combined with any other filter.
 - **Similar games** in each preview, matched on shared tags and weighted toward good reviews and current discounts.
-- **Steam profile** (no sign in): paste a profile link to filter by your public wishlist and hide games you own.
+- **Steam profile** (no sign in): enter your username or profile link to filter by your public wishlist and hide games you own.
 
 **Judging the price**
 

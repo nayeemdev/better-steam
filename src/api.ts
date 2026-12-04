@@ -1,6 +1,6 @@
 import { discountPercent, ratingScore, valueScore, verdictFor, type TrackedPrice } from "./pricing.ts";
 import { CURRENCIES, DEFAULT_REGION, REGIONS, currencyForCountry, findRegion } from "./regions.ts";
-import { fetchOwned, fetchWishlist, resolveProfile, searchStore, type SaleEvent } from "./steam.ts";
+import { fetchOwned, fetchWishlist, resolveProfile, searchStore, SteamBusyError, type SaleEvent } from "./steam.ts";
 import { EVENTS_KEY } from "./sync.ts";
 
 // Prices change at most every few hours, so the edge keeps responses for an hour while browsers recheck after 5.
@@ -180,8 +180,14 @@ async function gameDetail(env: Env, id: number, url: URL): Promise<Response> {
 
 async function profile(env: Env, url: URL): Promise<Response> {
   const input = url.searchParams.get("id")?.trim();
-  if (!input) return json({ error: "Paste a Steam profile link or ID." }, 400);
-  const who = await resolveProfile(input);
+  if (!input) return json({ error: "Enter your Steam username, profile link or ID." }, 400);
+  let who;
+  try {
+    who = await resolveProfile(input, env.STEAM_API_KEY);
+  } catch (err) {
+    if (!(err instanceof SteamBusyError)) throw err;
+    return json({ error: "Steam did not answer that lookup. Try again in a moment, or paste the link to your profile page." }, 503);
+  }
   if (!who) return json({ error: "We could not find that Steam profile. Check the link and that the profile is public." }, 404);
   const [wishlist, owned] = await Promise.all([
     fetchWishlist(who.steamId).catch(() => []),

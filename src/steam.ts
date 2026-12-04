@@ -217,21 +217,46 @@ export interface SteamProfile {
 const STEAM_ID = /^\d{17}$/;
 
 export function profilePath(input: string): string | null {
-  const value = input.trim();
+  const value = input.trim().replace(/^@/, "");
   const byId = value.match(/profiles\/(\d{17})/)?.[1] ?? (STEAM_ID.test(value) ? value : null);
   if (byId) return `profiles/${byId}`;
-  const vanity = value.match(/\/id\/([^/?#]+)/)?.[1] ?? (/^[\w-]{2,32}$/.test(value) ? value : null);
+  const vanity = value.match(/(?:^|\/)id\/([^/?#]+)/)?.[1] ?? (/^[\w-]{2,32}$/.test(value) ? value : null);
   return vanity ? `id/${encodeURIComponent(vanity)}` : null;
 }
 
-export async function resolveProfile(input: string): Promise<SteamProfile | null> {
-  const path = profilePath(input);
-  if (!path) return null;
+export class SteamBusyError extends Error {}
+
+async function profileXml(path: string): Promise<string | null> {
   const res = await fetch(`https://steamcommunity.com/${path}/?xml=1`, { headers: { "User-Agent": HEADERS["User-Agent"] } });
-  if (!res.ok) return null;
-  const xml = await res.text();
-  const steamId = xml.match(/<steamID64>(\d{17})<\/steamID64>/)?.[1];
-  if (!steamId) return null;
+  const xml = res.ok ? await res.text() : "";
+  if (xml.includes("<steamID64>")) return xml;
+  return xml.includes("<error>") ? null : "";
+}
+
+async function resolveVanity(name: string, apiKey: string): Promise<string | null> {
+  const data = await getJson<{ response?: { success: number; steamid?: string } }>(
+    `https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key=${apiKey}&vanityurl=${encodeURIComponent(name)}`,
+  );
+  return data.response?.success === 1 ? data.response.steamid ?? null : null;
+}
+
+// Steam's community site sometimes refuses requests from shared cloud addresses, so a name is retried
+// once and then resolved through the Web API when a key is set. A busy reply is reported as such, not as "not found".
+export async function resolveProfile(input: string, apiKey?: string): Promise<SteamProfile | null> {
+  let path = profilePath(input);
+  if (!path) return null;
+  let xml = await profileXml(path);
+  if (xml === "" && path.startsWith("id/")) xml = await profileXml(path);
+  if (xml === "" && path.startsWith("id/") && apiKey) {
+    const steamId = await resolveVanity(decodeURIComponent(path.slice(3)), apiKey);
+    if (!steamId) return null;
+    path = `profiles/${steamId}`;
+    xml = await profileXml(path);
+    if (xml === "") return { steamId, name: null };
+  }
+  if (xml === "") throw new SteamBusyError();
+  if (!xml) return null;
+  const steamId = xml.match(/<steamID64>(\d{17})<\/steamID64>/)![1];
   const name = xml.match(/<steamID><!\[CDATA\[(.*?)\]\]><\/steamID>/)?.[1] ?? null;
   return { steamId, name };
 }
