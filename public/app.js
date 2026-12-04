@@ -39,16 +39,16 @@ const TABS = [
 
 // Broad genres group Steam's many user tags so the picker stays short.
 const GENRES = [
-  { id: "action", label: "Action", tags: ["Action", "Hack and Slash", "Fighting", "Beat 'em up", "Character Action Game", "Action-Adventure"] },
-  { id: "adventure", label: "Adventure", tags: ["Adventure", "Point & Click", "Visual Novel", "Walking Simulator", "Exploration", "Story Rich"] },
-  { id: "rpg", label: "RPG", tags: ["RPG", "Action RPG", "JRPG", "CRPG", "Party-Based RPG", "Turn-Based RPG", "Strategy RPG", "MMORPG"] },
-  { id: "strategy", label: "Strategy", tags: ["Strategy", "RTS", "Turn-Based Strategy", "Grand Strategy", "4X", "Tower Defense", "Turn-Based Tactics", "Card Battler", "City Builder"] },
-  { id: "simulation", label: "Simulation", tags: ["Simulation", "Life Sim", "Farming Sim", "Management", "Building", "Colony Sim", "Space Sim", "Flight", "Sandbox"] },
-  { id: "shooter", label: "Shooter", tags: ["Shooter", "FPS", "Third-Person Shooter", "Looter Shooter", "Hero Shooter", "Arena Shooter", "Shoot 'Em Up", "Bullet Hell"] },
-  { id: "racing", label: "Racing and sports", tags: ["Racing", "Driving", "Automobile Sim", "Sports", "Football (Soccer)", "Basketball", "Golf"] },
-  { id: "puzzle", label: "Puzzle", tags: ["Puzzle", "Logic", "Puzzle Platformer", "Hidden Object", "Match 3"] },
-  { id: "platformer", label: "Platformer", tags: ["Platformer", "2D Platformer", "3D Platformer", "Precision Platformer", "Metroidvania"] },
-  { id: "horror", label: "Horror and survival", tags: ["Horror", "Survival Horror", "Psychological Horror", "Survival", "Zombies"] },
+  { id: "action", icon: "bolt", label: "Action", tags: ["Action", "Hack and Slash", "Fighting", "Beat 'em up", "Character Action Game", "Action-Adventure"] },
+  { id: "adventure", icon: "compass", label: "Adventure", tags: ["Adventure", "Point & Click", "Visual Novel", "Walking Simulator", "Exploration", "Story Rich"] },
+  { id: "rpg", icon: "shield", label: "RPG", tags: ["RPG", "Action RPG", "JRPG", "CRPG", "Party-Based RPG", "Turn-Based RPG", "Strategy RPG", "MMORPG"] },
+  { id: "strategy", icon: "rook", label: "Strategy", tags: ["Strategy", "RTS", "Turn-Based Strategy", "Grand Strategy", "4X", "Tower Defense", "Turn-Based Tactics", "Card Battler", "City Builder"] },
+  { id: "simulation", icon: "gauge", label: "Simulation", tags: ["Simulation", "Life Sim", "Farming Sim", "Management", "Building", "Colony Sim", "Space Sim", "Flight", "Sandbox"] },
+  { id: "shooter", icon: "crosshair", label: "Shooter", tags: ["Shooter", "FPS", "Third-Person Shooter", "Looter Shooter", "Hero Shooter", "Arena Shooter", "Shoot 'Em Up", "Bullet Hell"] },
+  { id: "racing", icon: "flag", label: "Racing and sports", tags: ["Racing", "Driving", "Automobile Sim", "Sports", "Football (Soccer)", "Basketball", "Golf"] },
+  { id: "puzzle", icon: "puzzle", label: "Puzzle", tags: ["Puzzle", "Logic", "Puzzle Platformer", "Hidden Object", "Match 3"] },
+  { id: "platformer", icon: "steps", label: "Platformer", tags: ["Platformer", "2D Platformer", "3D Platformer", "Precision Platformer", "Metroidvania"] },
+  { id: "horror", icon: "ghost", label: "Horror and survival", tags: ["Horror", "Survival Horror", "Psychological Horror", "Survival", "Zombies"] },
 ];
 const DECK_VERIFIED = 3;
 const DECK_PLAYABLE = 2;
@@ -56,11 +56,11 @@ const DECK_PLAYABLE = 2;
 // Games whose platforms are not known yet are counted as Windows only, as nearly every Steam game runs there.
 const onPlatform = bit => g => g.platforms === null || g.platforms === undefined ? bit === 1 : (g.platforms & bit) > 0;
 const PLATFORMS = [
-  { id: "windows", label: "Windows", test: onPlatform(1) },
-  { id: "mac", label: "Mac", test: onPlatform(2) },
-  { id: "linux", label: "Linux", test: onPlatform(4) },
-  { id: "deck-verified", label: "Steam Deck Verified", test: g => g.deck === DECK_VERIFIED },
-  { id: "deck-playable", label: "Steam Deck Playable", test: g => g.deck === DECK_PLAYABLE },
+  { id: "windows", icon: "windows", label: "Windows", test: onPlatform(1) },
+  { id: "mac", icon: "laptop", label: "Mac", test: onPlatform(2) },
+  { id: "linux", icon: "terminal", label: "Linux", test: onPlatform(4) },
+  { id: "deck-verified", icon: "deck-ok", label: "Steam Deck Verified", test: g => g.deck === DECK_VERIFIED },
+  { id: "deck-playable", icon: "deck", label: "Steam Deck Playable", test: g => g.deck === DECK_PLAYABLE },
 ];
 
 const FACETS = {
@@ -332,15 +332,11 @@ function renderPickers(active) {
     btn.innerHTML = `${FACETS[key].title}${size ? ` <span class="num">${size}</span>` : ""}`;
     btn.setAttribute("aria-pressed", size > 0);
   }
-  $("pickedChips").innerHTML = Object.keys(FACETS).flatMap(key => [...state[key]].map(id => {
-    const label = facetLabel(key, id);
-    return `<button class="picked" data-unpick="${key}:${id}" aria-label="Remove ${esc(label)}">${esc(label)}${icon("x")}</button>`;
-  })).join("");
   if (!$("pickDialog").open) return;
   const key = state.picker;
   $("pickChips").innerHTML = FACETS[key].items.map(x => {
     const count = state.games.filter(g => passes(g, active, state.tab, { key, picked: new Set([x.id]) })).length;
-    return `<button type="button" class="pick-chip" data-pick="${x.id}" aria-pressed="${state[key].has(x.id)}">${icon("check")}${esc(x.label)} <span class="num">${count}</span></button>`;
+    return `<button type="button" class="pick-chip" data-pick="${x.id}" aria-pressed="${state[key].has(x.id)}">${icon(x.icon)}${esc(x.label)} <span class="num">${count}</span></button>`;
   }).join("");
 }
 
@@ -914,7 +910,7 @@ async function changeRegion(region) {
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide,[data-event],[data-picker],[data-pick],[data-unpick],#pickClear");
+  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide,[data-event],[data-picker],[data-pick],#pickClear");
   if (!t) return;
   const d = t.dataset;
   if (d.tab) { state.tab = d.tab; state.watchOnly = false; resetPaging(); render(); }
@@ -938,7 +934,6 @@ document.addEventListener("click", e => {
   else if (t.id === "watchBtn") { state.watchOnly = !state.watchOnly; resetPaging(); render(); }
   else if (d.picker) { state.picker = d.picker; $("pickTitle").textContent = FACETS[d.picker].title; $("pickIntro").textContent = FACETS[d.picker].intro; $("pickDialog").showModal(); render(); }
   else if (d.pick) { const picked = state[state.picker]; picked.has(d.pick) ? picked.delete(d.pick) : picked.add(d.pick); state.watchOnly = false; resetPaging(); render(); }
-  else if (d.unpick) { const [key, id] = d.unpick.split(":"); state[key].delete(id); resetPaging(); render(); }
   else if (t.id === "pickClear") { state[state.picker].clear(); resetPaging(); render(); }
   else if (t.id === "wishOnly") { state.wishOnly = !state.wishOnly; resetPaging(); render(); }
   else if (t.id === "hideOwned") { state.hideOwned = !state.hideOwned; store.set("bs-hide-owned", state.hideOwned); resetPaging(); render(); }

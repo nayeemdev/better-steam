@@ -24,7 +24,7 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 - **Mood tiles**: On sale now, Under $15, Play with friends, Short and sweet, Something cosy, One more run, Strategy and puzzles, A great story. Each shows how many games match, and they combine.
 - **All games, Paid and Free to play tabs** and five sort orders.
 - **Genres**: pick one or more of ten broad genres (Action, RPG, Strategy, Simulation and more, each grouping related Steam tags) with live counts, and see games from any of them.
-- **Platforms**: Windows, Mac, Linux, Steam Deck Verified and Steam Deck Playable, picked the same way. Picked genres and platforms show as chips in the toolbar, each removable with one tap.
+- **Platforms**: Windows, Mac, Linux, Steam Deck Verified and Steam Deck Playable, picked the same way.
 - **Search that understands short names**: `gta5`, `cod mw4`, `fh6` and `rdr2` find their games, with Roman numerals read as numbers. Games not tracked yet come from Steam's own search with a store link.
 - **Steam events on now**: publisher sales, franchise sales and festivals that Steam features, each with its end date. Pick one to see the games taking part, combined with any other filter.
 - **Similar games** in each preview, matched on shared tags and weighted toward good reviews and current discounts.
