@@ -92,8 +92,11 @@
         <div class="toolbar">
           <div class="summary" id="summary" aria-live="polite"></div>
           <div class="filters">
-            <button class="genre-btn" id="genreBtn" aria-haspopup="dialog"></button>
-            <button class="switch" id="deckOnly" aria-pressed="false"><span class="knob"></span>Steam Deck Verified</button>
+            <span class="filter-btns" id="filterBtns">
+              <button class="pick-btn" data-picker="genres" aria-haspopup="dialog">Genres</button>
+              <button class="pick-btn" data-picker="platforms" aria-haspopup="dialog">Platforms</button>
+              <span class="picked-chips" id="pickedChips"></span>
+            </span>
             <button class="switch" id="wishOnly" aria-pressed="false" hidden><span class="knob"></span>My wishlist</button>
             <button class="switch" id="hideOwned" aria-pressed="true" hidden><span class="knob"></span>Hide owned</button>
           </div>
@@ -138,13 +141,13 @@
     </form>
   </dialog>
 
-  <dialog id="genreDialog" aria-labelledby="genreDialogTitle">
+  <dialog id="pickDialog" aria-labelledby="pickTitle">
     <form method="dialog" class="dialog-body">
-      <h2 id="genreDialogTitle">Genres</h2>
-      <p>Show games from any of the genres you tick. The list updates as you go.</p>
-      <div class="genre-checks" id="genreChecks"></div>
+      <h2 id="pickTitle">Genres</h2>
+      <p id="pickIntro"></p>
+      <div class="pick-chips" id="pickChips"></div>
       <div class="dialog-actions">
-        <button type="button" class="btn" id="genreClear">Clear</button>
+        <button type="button" class="btn" id="pickClear">Clear</button>
         <button class="btn primary">Done</button>
       </div>
     </form>

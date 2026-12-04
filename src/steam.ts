@@ -91,7 +91,12 @@ export interface AppDetails {
   released: string | null;
   coop: boolean;
   isFree: boolean;
+  platforms: number;
 }
+
+export const PLATFORM_WINDOWS = 1;
+export const PLATFORM_MAC = 2;
+export const PLATFORM_LINUX = 4;
 
 const COOP_CATEGORIES = new Set([9, 38, 39, 48]);
 
@@ -103,6 +108,7 @@ interface SteamAppDetails {
   developers?: string[];
   release_date?: { date: string };
   categories?: { id: number }[];
+  platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
 }
 
 export async function fetchAppDetails(id: number): Promise<AppDetails | null> {
@@ -118,6 +124,7 @@ export async function fetchAppDetails(id: number): Promise<AppDetails | null> {
     released: app.release_date?.date || null,
     coop: (app.categories ?? []).some(c => COOP_CATEGORIES.has(c.id)),
     isFree: app.is_free,
+    platforms: (app.platforms?.windows ? PLATFORM_WINDOWS : 0) | (app.platforms?.mac ? PLATFORM_MAC : 0) | (app.platforms?.linux ? PLATFORM_LINUX : 0),
   };
 }
 

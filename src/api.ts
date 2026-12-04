@@ -92,6 +92,7 @@ interface GameRow {
   negative: number;
   median_minutes: number;
   is_free: number;
+  platforms: number | null;
   currency: string | null;
   regular: number | null;
   current: number | null;
@@ -104,7 +105,7 @@ interface GameRow {
 async function listGames(env: Env, url: URL): Promise<Response> {
   const region = findRegion(url.searchParams.get("region"));
   const [{ results }, eventsRow] = await env.DB.batch([env.DB.prepare(
-    `SELECT g.id, g.name, g.developer, g.released, g.tags, g.coop, g.deck, g.capsule_path, g.header_path,
+    `SELECT g.id, g.name, g.developer, g.released, g.tags, g.coop, g.deck, g.platforms, g.capsule_path, g.header_path,
             g.positive, g.negative, g.median_minutes, g.is_free,
             p.currency, p.regular, p.current, p.lowest, p.tracked_since
      FROM games g LEFT JOIN prices p ON p.game_id = g.id AND p.region = ?
@@ -131,6 +132,7 @@ async function listGames(env: Env, url: URL): Promise<Response> {
       ...imagePaths(g),
       coop: g.coop === 1,
       deck: g.deck,
+      platforms: g.platforms,
       reviews,
       positivePct: reviews ? Math.round((g.positive / reviews) * 100) : null,
       medianHours: Math.round(g.median_minutes / 60),

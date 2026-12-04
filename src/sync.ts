@@ -236,13 +236,15 @@ async function savePrices(db: D1Database, region: Region, fetched: RegionalPrice
 async function syncDetails(db: D1Database, now: Date): Promise<void> {
   const staleBefore = new Date(now.getTime() - DETAILS_MAX_AGE_MS).toISOString();
   // Two indexed queries instead of one that scans the table. A few slots always go to games that are
-  // due again, including ones whose last attempt failed, so they are not stuck behind every new game.
+  // due again, including ones whose last attempt failed, so they are not stuck behind every new game,
+  // and due games take every slot that new games leave free.
   const { results: stale } = await db.prepare(
     "SELECT id FROM games WHERE details_synced_at IS NOT NULL AND details_synced_at < ? ORDER BY details_synced_at LIMIT ?",
-  ).bind(staleBefore, DETAILS_RETRY_SLOTS).all<{ id: number }>();
+  ).bind(staleBefore, DETAILS_PER_RUN).all<{ id: number }>();
   const { results: fresh } = await db.prepare("SELECT id FROM games WHERE details_synced_at IS NULL ORDER BY rank LIMIT ?")
-    .bind(DETAILS_PER_RUN - stale.length).all<{ id: number }>();
-  const due = [...stale, ...fresh];
+    .bind(DETAILS_PER_RUN).all<{ id: number }>();
+  const staleSlots = Math.max(DETAILS_RETRY_SLOTS, DETAILS_PER_RUN - fresh.length);
+  const due = [...stale.slice(0, staleSlots), ...fresh].slice(0, DETAILS_PER_RUN);
 
   const updates: D1PreparedStatement[] = [];
   for (const { id } of due) {
@@ -255,11 +257,11 @@ async function syncDetails(db: D1Database, now: Date): Promise<void> {
       await sleep(STEAMSPY_GAP_MS);
       const [spy, deck] = await Promise.all([fetchSteamSpyDetails(id), fetchDeckCategory(id)]);
       updates.push(db.prepare(
-        `UPDATE games SET name = ?, developer = ?, description = ?, released = ?, tags = ?, coop = ?, deck = ?,
+        `UPDATE games SET name = ?, developer = ?, description = ?, released = ?, tags = ?, coop = ?, deck = ?, platforms = ?,
            positive = MAX(positive, ?), negative = MAX(negative, ?), median_minutes = MAX(median_minutes, ?),
            is_free = ?, listed = 1, details_synced_at = ? WHERE id = ?`,
       ).bind(details.name, details.developer, details.description, details.released, JSON.stringify(spy.tags),
-        details.coop ? 1 : 0, deck, spy.positive, spy.negative, spy.medianMinutes, details.isFree ? 1 : 0, now.toISOString(), id));
+        details.coop ? 1 : 0, deck, details.platforms, spy.positive, spy.negative, spy.medianMinutes, details.isFree ? 1 : 0, now.toISOString(), id));
     } catch (err) {
       console.error(`details for ${id} failed`, err);
       // Push a failing game back in the queue so it cannot block the others, and keep it hidden until it has details.
