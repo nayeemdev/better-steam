@@ -120,8 +120,8 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .sale-text b { font-family: var(--heading); font-weight: 400; font-size: 20px; }
 .sale-banner .btn.primary { background: #fff; color: #16142b; min-height: 44px; font-size: 15px; }
 .sale-banner .linkish { color: #fff; }
-.events { padding: 14px 18px; display: flex; align-items: center; gap: 12px 20px; }
-.events-head { flex: none; display: flex; align-items: center; gap: 10px; color: var(--primary); }
+.events { padding: 16px 18px; display: grid; gap: 12px; }
+.events-head { display: flex; align-items: center; gap: 10px; color: var(--primary); }
 .events-head h2 { margin: 0; font-family: var(--heading); font-weight: 400; font-size: 20px; color: var(--ink); }
 .events-row { min-width: 0; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
 .event { flex: none; min-height: 56px; max-width: 280px; padding: 10px 14px; border: 2px solid transparent; border-radius: 14px; background: var(--muted); color: var(--ink); display: grid; gap: 2px; text-align: left; }
@@ -311,7 +311,6 @@ footer .controls { display: flex; flex-wrap: wrap; gap: 12px 18px; }
   .close { display: grid; }
 }
 @media (max-width: 720px) {
-  .events { flex-direction: column; align-items: stretch; }
   .events-row { margin-inline: -18px; padding-inline: 18px; }
   .summary { flex-basis: 100%; }
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: calc(100% + 20px); margin-inline: -10px; padding: 2px 10px; gap: 8px; }
