@@ -18,6 +18,7 @@ const DETAILS_RETRY_SLOTS = 3;
 const STEAMSPY_GAP_MS = 1100;
 const SALE_PAGES_PER_RUN = 3;
 export const EVENTS_KEY = "sale_events";
+const EVENT_GAME_RANK = 10_000;
 
 type Task = (db: D1Database, now: Date) => Promise<void>;
 
@@ -70,9 +71,18 @@ async function syncEvents(db: D1Database, now: Date): Promise<void> {
   const events = stored.filter(e => Date.parse(e.end) > now.getTime());
   const known = new Set(stored.map(e => e.slug));
   const fresh = (await fetchFeaturedSales()).filter(slug => !known.has(slug.toLowerCase())).slice(0, SALE_PAGES_PER_RUN);
+  const added: number[] = [];
   for (const slug of fresh) {
     const event = await fetchSaleEvent(slug).catch(err => console.error(`sale ${slug} failed`, err));
-    if (event && Date.parse(event.end) > now.getTime()) events.push({ ...event, slug: slug.toLowerCase() });
+    if (!event || Date.parse(event.end) <= now.getTime()) continue;
+    events.push({ ...event, slug: slug.toLowerCase() });
+    added.push(...event.ids);
+  }
+  // Games new to the catalogue stay hidden until the details sync names them, then get prices like any other game.
+  if (added.length) {
+    await db.prepare(
+      "INSERT INTO games (id, name, rank, listed) SELECT value, '', ?1, 0 FROM json_each(?2) WHERE true ON CONFLICT(id) DO NOTHING",
+    ).bind(EVENT_GAME_RANK, JSON.stringify([...new Set(added)])).run();
   }
   if (fresh.length || events.length !== stored.length) await setState(db, EVENTS_KEY, JSON.stringify(events));
   await setState(db, "events_at", now.toISOString());

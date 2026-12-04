@@ -91,7 +91,7 @@ flowchart LR
 
 - **Sync**: a cron trigger runs every 10 minutes and, within the free plan's 50 outbound requests per run, refreshes:
   - prices for the next 2,250 game and region pairs, continuing where the last run stopped (each region about every three hours)
-  - the sale events Steam features, once an hour, reading each new sale page once
+  - the sale events Steam features, once an hour, reading each new sale page once and adding its games to the catalogue
   - details for 9 games (description, tags, co-op, Steam Deck status) and image paths for 100 games
   - one page of the catalogue (Steam's top 500 sellers, then SteamSpy's top 5,000 most owned games) and exchange rates once a day
 - **Writes stay small**: prices are only written when they change, which keeps D1 well under its 100,000 daily row writes.
