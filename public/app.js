@@ -322,6 +322,7 @@ function renderStatic() {
   $("sort").innerHTML = SORTS.map(s => `<button data-sort="${s.id}">${s.label}</button>`).join("");
 }
 
+const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 const facetLabel = (key, id) => FACETS[key].items.find(x => x.id === id).label;
 
 function renderPickers(active) {
@@ -463,7 +464,7 @@ function render() {
   renderEvents();
 
   const genreText = [...state.genres].map(id => facetLabel("genres", id).toLowerCase()).join(" or ");
-  const filters = [...(genreText ? [genreText] : []), ...active.map(m => moodLabel(m).toLowerCase())];
+  const filters = [...(genreText ? [genreText] : []), ...active.map(m => lowerFirst(moodLabel(m)))];
   const platformText = [...state.platforms].map(id => facetLabel("platforms", id)).join(" or ");
   const event = activeEvent();
   let summary = state.watchOnly
@@ -490,7 +491,24 @@ function render() {
   // The preview keeps showing the open game while filters change, so filtering never loads another game's details.
   if (!overlayPreview() && !byId(state.selected)) state.selected = list[0]?.id ?? null;
   renderPreview();
+  listCount = list.length;
   writeUrl();
+}
+
+let listCount = 0;
+let resultsInView = false;
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+new IntersectionObserver(([entry]) => {
+  resultsInView = entry.isIntersecting;
+  if (resultsInView) $("jumpBtn").hidden = true;
+}, { rootMargin: "0px 0px -30% 0px" }).observe($("tabs"));
+
+// On phones the tiles fill the first screens, so a filter change offers a way down to the games it changed.
+function offerJump() {
+  if (!matchMedia("(max-width: 720px)").matches || resultsInView) return;
+  $("jumpBtn").innerHTML = listCount ? `Show ${listCount} ${listCount === 1 ? "game" : "games"}${icon("arrow")}` : `Nothing matches, see why${icon("arrow")}`;
+  $("jumpBtn").hidden = false;
 }
 
 function chartSvg(history) {
@@ -910,14 +928,14 @@ async function changeRegion(region) {
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide,[data-event],[data-picker],[data-pick],#pickClear");
+  const t = e.target.closest("[data-tab],[data-mood],[data-sort],[data-open],[data-hide],[data-drop],#unhide,#clearFilters,#closeBtn,#watchToggle,#scrim,#watchBtn,#wishOnly,#hideOwned,#themeBtn,#moreBtn,#profileBtn,#profileClose,#profileDisconnect,#dismissDrops,#regionBtn,#saleDeals,#saleHide,[data-event],[data-picker],[data-pick],#pickClear,#jumpBtn");
   if (!t) return;
   const d = t.dataset;
   if (d.tab) { state.tab = d.tab; state.watchOnly = false; resetPaging(); render(); }
-  else if (d.mood) { state.moods.has(d.mood) ? state.moods.delete(d.mood) : state.moods.add(d.mood); state.watchOnly = false; resetPaging(); render(); }
+  else if (d.mood) { state.moods.has(d.mood) ? state.moods.delete(d.mood) : state.moods.add(d.mood); state.watchOnly = false; resetPaging(); render(); offerJump(); }
   else if (d.sort) { state.sort = d.sort; resetPaging(); render(); }
   else if (d.open) select(Number(d.open));
-  else if (d.event) { setEvent(state.event === d.event ? null : d.event); state.watchOnly = false; resetPaging(); render(); }
+  else if (d.event) { setEvent(state.event === d.event ? null : d.event); state.watchOnly = false; resetPaging(); render(); offerJump(); }
   else if (d.drop) { state.moods.delete(d.drop); render(); }
   else if (d.hide) {
     const id = Number(d.hide);
@@ -949,6 +967,7 @@ document.addEventListener("click", e => {
     render();
     $("summary").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  else if (t.id === "jumpBtn") { t.hidden = true; $("tabs").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); }
   else if (t.id === "profileClose") $("profileDialog").close();
   else if (t.id === "profileDisconnect") { setProfile(null); store.set("bs-steam-id", null); openProfileDialog(); render(); }
   else if (t.id === "themeBtn") setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
