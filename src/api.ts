@@ -188,7 +188,7 @@ async function profile(env: Env, url: URL): Promise<Response> {
     who = await resolveProfile(input, env.STEAM_API_KEY);
   } catch (err) {
     if (!(err instanceof SteamBusyError)) throw err;
-    return json({ error: "Steam did not answer that lookup. Try again in a moment, or paste the link to your profile page." }, 503);
+    return json({ error: "Steam did not answer a lookup by username. Enter your 17 digit Steam ID instead, shown under Account details on the Steam store." }, 503);
   }
   if (!who) return json({ error: "We could not find that Steam profile. Check the link and that the profile is public." }, 404);
   const [wishlist, owned] = await Promise.all([

@@ -234,7 +234,7 @@ export function profilePath(input: string): string | null {
 export class SteamBusyError extends Error {}
 
 async function profileXml(path: string): Promise<string | null> {
-  const res = await fetch(`https://steamcommunity.com/${path}/?xml=1`, { headers: { "User-Agent": HEADERS["User-Agent"] } });
+  const res = await fetch(`https://steamcommunity.com/${path}/?xml=1`, { headers: { Accept: "text/xml" } });
   const xml = res.ok ? await res.text() : "";
   if (xml.includes("<steamID64>")) return xml;
   return xml.includes("<error>") ? null : "";
