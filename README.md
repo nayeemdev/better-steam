@@ -200,7 +200,7 @@ The first sync starts within ten minutes. Every game with a price is listed stra
 
 ### Optional settings
 
-- **Hide owned games**: wishlists work without a key. For owned games, get a key at <https://steamcommunity.com/dev/apikey> and run `npx wrangler secret put STEAM_API_KEY` (locally, put `STEAM_API_KEY=...` in `.dev.vars`).
+- **Steam Web API key** (recommended): Steam's community site often refuses requests from Cloudflare, so without a key, profile lookups by username can fail. With a key, usernames resolve through the Web API and owned games can be hidden. Get a key at <https://steamcommunity.com/dev/apikey> and run `npx wrangler secret put STEAM_API_KEY` (locally, put `STEAM_API_KEY=...` in `.dev.vars`). Wishlists work either way.
 - **Visitor analytics**: in the Cloudflare dashboard, open **Analytics & Logs → Web Analytics → Add a site**, pick your hostname and choose **Enable**. No code change is needed.
 - **Browser caching**: set **Caching → Configuration → Browser Cache TTL** to **Respect Existing Headers** so the API's own cache times apply.
 

@@ -247,21 +247,33 @@ async function resolveVanity(name: string, apiKey: string): Promise<string | nul
   return data.response?.success === 1 ? data.response.steamid ?? null : null;
 }
 
-// Steam's community site sometimes refuses requests from shared cloud addresses, so a name is retried
-// once and then resolved through the Web API when a key is set. A busy reply is reported as such, not as "not found".
+async function playerName(steamId: string, apiKey: string): Promise<string | null | undefined> {
+  const data = await getJson<{ response?: { players?: { personaname?: string }[] } }>(
+    `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`,
+  );
+  const player = data.response?.players?.[0];
+  return player ? player.personaname ?? null : undefined;
+}
+
+// Steam's community site often refuses requests from shared cloud addresses, so with a key every lookup
+// goes through the Web API. Without one, a profile ID still works with no name, and a busy reply on a
+// name is reported as such, not as "not found".
 export async function resolveProfile(input: string, apiKey?: string): Promise<SteamProfile | null> {
-  let path = profilePath(input);
+  const path = profilePath(input);
   if (!path) return null;
-  let xml = await profileXml(path);
-  if (xml === "" && path.startsWith("id/")) xml = await profileXml(path);
-  if (xml === "" && path.startsWith("id/") && apiKey) {
-    const steamId = await resolveVanity(decodeURIComponent(path.slice(3)), apiKey);
+  const byId = path.startsWith("profiles/") ? path.slice("profiles/".length) : null;
+  if (apiKey) {
+    const steamId = byId ?? await resolveVanity(decodeURIComponent(path.slice("id/".length)), apiKey);
     if (!steamId) return null;
-    path = `profiles/${steamId}`;
-    xml = await profileXml(path);
-    if (xml === "") return { steamId, name: null };
+    const name = await playerName(steamId, apiKey);
+    return name === undefined ? null : { steamId, name };
   }
-  if (xml === "") throw new SteamBusyError();
+  let xml = await profileXml(path);
+  if (xml === "") xml = await profileXml(path);
+  if (xml === "") {
+    if (byId) return { steamId: byId, name: null };
+    throw new SteamBusyError();
+  }
   if (!xml) return null;
   const steamId = xml.match(/<steamID64>(\d{17})<\/steamID64>/)![1];
   const name = xml.match(/<steamID><!\[CDATA\[(.*?)\]\]><\/steamID>/)?.[1] ?? null;
