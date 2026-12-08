@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSaleEvent, profilePath } from "../src/steam.ts";
+import { parseSaleEvent, parseStoreProfile, profilePath } from "../src/steam.ts";
 
 test("profile links, IDs and custom names resolve to a profile path", () => {
   assert.equal(profilePath("https://steamcommunity.com/profiles/76561197960287930/"), "profiles/76561197960287930");
@@ -34,4 +34,10 @@ test("reads the games from a sale page", () => {
     ids: [10, 20],
   });
   assert.equal(parseSaleEvent("<html></html>", "none"), null);
+});
+
+test("reads the owner's profile from a store wishlist page", () => {
+  const html = String.raw`{\"steamid\":\"0\"},{\"public_data\":{\"steamid\":\"76561199212993706\",\"visibility_state\":3,\"persona_name\":\"caf\\u00e9 \\\"x\\\"\",\"profile_url\":\"nayeemdev\"}}`;
+  assert.deepEqual(parseStoreProfile(html), { steamId: "76561199212993706", name: 'café "x"' });
+  assert.equal(parseStoreProfile(String.raw`<title>Wishlist - Error</title>{\"steamid\":\"0\"}`), null);
 });

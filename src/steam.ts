@@ -255,9 +255,28 @@ async function playerName(steamId: string, apiKey: string): Promise<string | nul
   return player ? player.personaname ?? null : undefined;
 }
 
-// With a key every lookup goes through the Web API. Without one, the community site is asked with plain
-// headers, as it refuses requests carrying our own user agent. If it is busy, a profile ID still works
-// with no name, and a name lookup is reported as busy, not as "not found".
+// The store's wishlist page embeds its owner's public profile as escaped JSON inside a script.
+export function parseStoreProfile(html: string): SteamProfile | null {
+  const steamId = html.match(/public_data\\":\{\\"steamid\\":\\"(\d{17})\\"/)?.[1];
+  if (!steamId) return null;
+  const raw = html.match(/\\"persona_name\\":\\"(.*?)\\",/)?.[1];
+  let name: string | null = null;
+  try {
+    if (raw !== undefined) name = JSON.parse(`"${JSON.parse(`"${raw}"`)}"`);
+  } catch {
+    name = raw ?? null;
+  }
+  return { steamId, name };
+}
+
+async function storeProfile(path: string): Promise<SteamProfile | null | undefined> {
+  const res = await fetch(`https://store.steampowered.com/wishlist/${path}/`, { headers: { "User-Agent": HEADERS["User-Agent"] } });
+  if (!res.ok) return undefined;
+  return parseStoreProfile(await res.text());
+}
+
+// Steam's community site refuses requests from Cloudflare for long stretches, while the store answers,
+// so a profile is looked up on the store first and the community site is only a fallback.
 export async function resolveProfile(input: string, apiKey?: string): Promise<SteamProfile | null> {
   const path = profilePath(input);
   if (!path) return null;
@@ -268,8 +287,9 @@ export async function resolveProfile(input: string, apiKey?: string): Promise<St
     const name = await playerName(steamId, apiKey);
     return name === undefined ? null : { steamId, name };
   }
-  let xml = await profileXml(path);
-  if (xml === "") xml = await profileXml(path);
+  const fromStore = await storeProfile(path).catch(() => undefined);
+  if (fromStore !== undefined) return fromStore;
+  const xml = await profileXml(path);
   if (xml === "") {
     if (byId) return { steamId: byId, name: null };
     throw new SteamBusyError();
