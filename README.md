@@ -23,12 +23,12 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 
 - **Mood tiles**: On sale now, Under $15, Play with friends, Short and sweet, Something cosy, One more run, Strategy and puzzles, A great story. Each shows how many games match, and they combine.
 - **All games, Paid and Free to play tabs** and five sort orders.
-- **Genres**: pick one or more of ten broad genres (Action, RPG, Strategy, Simulation and more, each grouping related Steam tags) with live counts, and see games from any of them.
+- **Genres**: pick one or more of ten broad genres (Action, RPG, Strategy, Simulation and more, each grouping related Steam tags) from icon chips with live counts, and see games from any of them.
 - **Platforms**: Windows, Mac, Linux, Steam Deck Verified and Steam Deck Playable, picked the same way.
 - **Search that understands short names**: `gta5`, `cod mw4`, `fh6` and `rdr2` find their games, with Roman numerals read as numbers. Games not tracked yet come from Steam's own search with a store link.
 - **Steam events on now**: publisher sales, franchise sales and festivals that Steam features, each with its end date. Pick one to see the games taking part, combined with any other filter.
 - **Similar games** in each preview, matched on shared tags and weighted toward good reviews and current discounts.
-- **Steam profile** (no sign in): enter your username or profile link to filter by your public wishlist and hide games you own.
+- **Steam profile** (no sign in): enter your username, profile link or Steam ID to filter by your public wishlist and hide games you own.
 
 **Judging the price**
 
@@ -39,7 +39,7 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 
 **Everyday use**
 
-- Light and dark themes, phone layout with a bottom sheet preview, arrow key browsing and `/` to search.
+- Light and dark themes, phone layout with a bottom sheet preview, arrow key browsing and `/` to search. On phones, picking an event or mood offers a button straight down to the games it matched.
 - Filters, sort, tab and the open game live in the URL, so any view can be shared, and shared game links get a rich preview card.
 - Installable as an app and usable offline with the last loaded games.
 
@@ -66,13 +66,13 @@ The Steam store makes it hard to find anything and harder to tell a good deal fr
 
 Better Steam is built as the opposite of a busy storefront: one screen, a few clear choices and no visual noise.
 
-- **Bento layout**: a grey canvas with white panels. The featured deal and eight colour-block mood tiles sit on top, with the cover grid and a sticky game preview below, so browsing never leaves the page.
+- **Bento layout**: a grey canvas with white panels. Steam events running now, the featured deal and eight colour-block mood tiles sit on top, with the cover grid and a sticky game preview below, so browsing never leaves the page.
 - **One answer per game**: each card leads with its cover, a verdict badge and the price. The preview explains the verdict in one sentence before showing price history and regional prices.
 - **Colour with meaning**: each mood has its own colour and icon, and verdicts keep consistent colours (green for the lowest price, amber for a good price, purple for a sale, grey for wait, teal for free). The rest of the interface stays neutral so game covers carry the colour.
 - **Typography**: Russo One for headings and prices, Chakra Petch for everything else, both served from the site.
 - **Calm by default**: light theme first with a dark theme toggle, no hover glow, zoom or lift effects, nothing that autoplays, and placeholders while covers and details load.
 - **Accessible**: readable contrast in both themes, visible keyboard focus, arrow key navigation, touch targets of at least 44 px, and reduced motion respected.
-- **Made for phones too**: a compact header with prices in a dialog, two-column covers, and the preview as a bottom sheet.
+- **Made for phones too**: a compact header with prices in a dialog, swipeable event and filter rows, two-column covers, a jump to the games after picking a filter, and the preview as a bottom sheet.
 
 ## How it works
 
@@ -123,7 +123,8 @@ flowchart LR
 | Steam Deck compatibility | Steam store Deck report |
 | Cover and header image paths, platforms for older games | Steam `IStoreBrowseService/GetItems` |
 | Exchange rates | [ExchangeRate-API open access](https://www.exchangerate-api.com/docs/free) |
-| Wishlist and owned games | Steam community profile and Steam Web API |
+| Profile lookup by username or ID | Steam store wishlist page, with the community profile as a fallback |
+| Wishlist and owned games | Steam Web API |
 
 ### API
 
@@ -133,7 +134,7 @@ flowchart LR
 | `GET /api/games/:id?region=US` | One game's description, tags, price history and price in every region |
 | `GET /api/meta` | Store regions, currencies with rates, and a default second currency from the visitor's country |
 | `GET /api/search?q=<text>&region=US` | Steam store search, for games the catalogue does not track yet |
-| `GET /api/profile?id=<link or ID>` | A Steam profile's public wishlist, and owned games when a Steam Web API key is set |
+| `GET /api/profile?id=<username, link or ID>` | A Steam profile's public wishlist, and owned games when a Steam Web API key is set |
 | `GET /api/status` | Sync progress: last run and any failed steps, catalogue, details and image coverage, prices per region |
 
 Search and profile lookups call Steam directly, so each visitor IP gets 30 of them per minute.
@@ -209,6 +210,7 @@ The first sync starts within ten minutes. Every game with a price is listed stra
 - [x] Regional prices, verdicts and price history
 - [x] Mood filters, tabs, short name search and similar games
 - [x] Steam profile wishlist and owned games
+- [x] Steam events with the games in each, genre and platform filters
 - [x] Price drop alerts in the app, sale banner, link previews, installable app
 - [ ] Email price alerts
 - [ ] Accurate historical lows from day one (IsThereAnyDeal's API terms need their written permission for a site like this)
