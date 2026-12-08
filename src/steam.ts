@@ -255,9 +255,9 @@ async function playerName(steamId: string, apiKey: string): Promise<string | nul
   return player ? player.personaname ?? null : undefined;
 }
 
-// Steam's community site often refuses requests from shared cloud addresses, so with a key every lookup
-// goes through the Web API. Without one, a profile ID still works with no name, and a busy reply on a
-// name is reported as such, not as "not found".
+// With a key every lookup goes through the Web API. Without one, the community site is asked with plain
+// headers, as it refuses requests carrying our own user agent. If it is busy, a profile ID still works
+// with no name, and a name lookup is reported as busy, not as "not found".
 export async function resolveProfile(input: string, apiKey?: string): Promise<SteamProfile | null> {
   const path = profilePath(input);
   if (!path) return null;
