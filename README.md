@@ -1,13 +1,19 @@
-# Better Steam
+<p align="center">
+  <a href="https://steam.nayeemdev.com"><img src="public/icon.svg" alt="Better Steam logo" width="88" height="88"></a>
+</p>
 
-**A calmer, clearer way to find Steam games worth buying.**
+<h1 align="center">Better Steam</h1>
 
-Pick a mood, see the real Steam price in your store region, and get a plain answer on whether today is a good day to buy.
+<p align="center"><strong>A calmer, clearer way to find Steam games worth buying.</strong></p>
 
-**Live site: [steam.nayeemdev.com](https://steam.nayeemdev.com)**
+<p align="center">Pick a mood, see the real Steam price in your store region, and get a plain answer on whether today is a good day to buy.</p>
 
-[![CI](https://github.com/nayeemdev/better-steam/actions/workflows/ci.yml/badge.svg)](https://github.com/nayeemdev/better-steam/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-7c3aed.svg)](LICENSE)
+<p align="center"><strong><a href="https://steam.nayeemdev.com">steam.nayeemdev.com</a></strong></p>
+
+<p align="center">
+  <a href="https://github.com/nayeemdev/better-steam/actions/workflows/ci.yml"><img src="https://github.com/nayeemdev/better-steam/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7c3aed.svg" alt="License: MIT"></a>
+</p>
 
 ![Better Steam storefront in light mode](docs/screenshots/storefront-light.webp)
 
